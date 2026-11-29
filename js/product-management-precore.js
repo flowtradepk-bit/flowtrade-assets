@@ -47,22 +47,37 @@
     var title = editing ? 'Edit Product' : 'Add New Product', text = editing ? 'Update this catalog record, then save it as a draft or publish the changes.' : 'Create a complete catalog record, save privately as a draft, or publish it when ready.';
     return '<section class="ftpm-page"><header class="ftpm-head"><div><div class="fta-sub">Products / ' + (editing ? 'Edit product' : 'Add new product') + '</div><h1>' + title + '</h1><p>' + text + '</p></div><button type="button" id="ftpmBack" class="fta-module-btn">← Back to Products</button></header><div class="ftpm-grid"><div class="ftpm-card ftpm-details"><h2>Product information</h2><label>Product title *<input id="ftpmTitle"/></label><div class="ftpm-two"><label>SKU<input id="ftpmSku" placeholder="Generated automatically" readonly/></label><label>Categories<input id="ftpmCategory" readonly placeholder="Choose suggestions below"/></label></div><div id="ftpmSelected" class="ftpm-chips"></div><div id="ftpmSuggestions" class="ftpm-chips"></div><div class="ftpm-two"><label>Sale price *<input id="ftpmPrice" type="number" min="0" step="0.01"/></label><label>Old price<input id="ftpmOldPrice" type="number" min="0" step="0.01"/></label><label>Stock *<input id="ftpmStock" type="number" min="0" step="1" value="0"/></label><label>Sizes<input id="ftpmSizes" placeholder="S, M, L, XL"/></label></div><label>Colors<input id="ftpmColors" placeholder="Black, White"/></label><h2>Description</h2><div class="ftpm-toolbar"><button type="button" data-format="bold"><b>B</b></button><button type="button" data-format="underline"><u>U</u></button><button type="button" data-format="formatBlock" data-value="h3">Heading</button><button type="button" data-format="insertUnorderedList">• List</button><button type="button" data-format="formatBlock" data-value="p">Paragraph</button></div><div id="ftpmDescription" class="ftpm-editor" contenteditable="true" data-placeholder="Write product description..."></div><label>Product highlights<textarea id="ftpmHighlights" rows="4" placeholder="One highlight per line"></textarea></label></div><div class="ftpm-card ftpm-media"><h2>Product images</h2><div id="ftpmMainPreview" class="ftpm-main-preview"><span>Main image preview</span></div><label class="ftpm-drop" id="ftpmMainDrop">Drop main image here or choose a file<input id="ftpmMainFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"/></label><div class="ftpm-gallery-title">Additional images <span>Up to 8</span></div><label class="ftpm-drop" id="ftpmGalleryDrop">Drop gallery images here or choose files<input id="ftpmGalleryFiles" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"/></label><div id="ftpmGallery" class="ftpm-gallery"></div></div></div><footer id="ftpmActions" class="ftpm-actions"><div id="ftpmStatus" class="ftpm-status"></div><button type="button" id="ftpmDraft" class="fta-module-btn">Save as Draft</button><button type="button" id="ftpmSubmit" class="fta-module-btn primary">Submit</button></footer></section>';
   }
+  function rememberOpenForm() {
+    if (!activeScreen || !byId('ftpmTitle')) return;
+    state.formValues = {
+      title: byId('ftpmTitle').value,
+      sku: byId('ftpmSku').value,
+      price: byId('ftpmPrice').value,
+      oldPrice: byId('ftpmOldPrice').value,
+      stock: byId('ftpmStock').value,
+      sizes: byId('ftpmSizes').value,
+      colors: byId('ftpmColors').value,
+      description: byId('ftpmDescription').innerHTML,
+      highlights: byId('ftpmHighlights').value
+    };
+  }
   function open(id) {
     var modules = byId('ftaModules'), productsNav = byId('ftaProductsNav'), product = id ? productFor(id) : null;
     if (!modules) return;
     if (id && !product) return;
     activeScreen = { productId: String(id || '') };
     modules.style.display = 'block'; modules.innerHTML = form(product);
-    state = { editingId: product ? String(product.productId || product.id || '') : '', images: imagesFor(product), mainImage: String(product && product.imageUrl || ''), selectedCategories: String(product && product.category || '').split(',').map(function (name) { return name.trim(); }).filter(Boolean), saving: false };
-    byId('ftpmTitle').value = product && product.title || '';
-    byId('ftpmSku').value = product && product.sku || '';
-    byId('ftpmPrice').value = product && product.price != null ? product.price : '';
-    byId('ftpmOldPrice').value = product && product.oldPrice != null ? product.oldPrice : '';
-    byId('ftpmStock').value = product && product.stock != null ? product.stock : 0;
-    byId('ftpmSizes').value = product && product.sizes || '';
-    byId('ftpmColors').value = product && product.colors || '';
-    byId('ftpmDescription').innerHTML = product && product.description || '';
-    byId('ftpmHighlights').value = highlightsFor(product);
+    var saved = state.formValues || null;
+    state = { editingId: product ? String(product.productId || product.id || '') : '', images: saved ? state.images : imagesFor(product), mainImage: saved ? state.mainImage : String(product && product.imageUrl || ''), selectedCategories: saved ? state.selectedCategories : String(product && product.category || '').split(',').map(function (name) { return name.trim(); }).filter(Boolean), saving: false, formValues: saved };
+    byId('ftpmTitle').value = saved ? saved.title : (product && product.title || '');
+    byId('ftpmSku').value = saved ? saved.sku : (product && product.sku || '');
+    byId('ftpmPrice').value = saved ? saved.price : (product && product.price != null ? product.price : '');
+    byId('ftpmOldPrice').value = saved ? saved.oldPrice : (product && product.oldPrice != null ? product.oldPrice : '');
+    byId('ftpmStock').value = saved ? saved.stock : (product && product.stock != null ? product.stock : 0);
+    byId('ftpmSizes').value = saved ? saved.sizes : (product && product.sizes || '');
+    byId('ftpmColors').value = saved ? saved.colors : (product && product.colors || '');
+    byId('ftpmDescription').innerHTML = saved ? saved.description : (product && product.description || '');
+    byId('ftpmHighlights').value = saved ? saved.highlights : highlightsFor(product);
     refreshCategories(); renderImages();
     byId('ftpmTitle').addEventListener('input', refreshCategories);
     modules.addEventListener('click', function (event) {
@@ -74,6 +89,7 @@
       if (image) { state.images.splice(Number(image.getAttribute('data-remove-image')), 1); renderImages(); }
     });
     function queue(files, main) { Array.prototype.slice.call(files || []).reduce(function (chain, file) { return chain.then(function () { if (!main && state.images.length >= 8) return; setStatus('Uploading image...'); return upload(file).then(function (result) { if (main) state.mainImage = result.imageUrl; else state.images.push(result.imageUrl); renderImages(); }); }); }, Promise.resolve()).then(function () { setStatus(''); }).catch(function (error) { setStatus(error.message, true); }); }
+    window.__ftpmQueueFiles = queue;
     function bindFileInput(id, main) { byId(id).addEventListener('change', function (event) { event.stopPropagation(); queue(this.files, main); }, true); }
     bindFileInput('ftpmMainFile', true);
     bindFileInput('ftpmGalleryFiles', false);
@@ -115,23 +131,39 @@
        listener. This guard runs on the same event, cancels later handlers, and clears
        that scheduled callback before it can redraw the Products page. */
     document.addEventListener('click', function (event) {
-      var add = event.target.closest && event.target.closest('#ftaAddProduct'), edit = event.target.closest && event.target.closest('[data-product-edit]');
+      var add = event.target.closest && event.target.closest('#ftaAddProduct,#ftpmAddProduct'), edit = event.target.closest && event.target.closest('[data-product-edit],[data-ftpm-product-edit]');
       if (!add && !edit) return;
       event.preventDefault(); event.stopImmediatePropagation();
       window.__ftaRefreshEditorProductV16 = null;
-      open(edit ? edit.getAttribute('data-product-edit') : '');
+      open(edit ? (edit.getAttribute('data-product-edit') || edit.getAttribute('data-ftpm-product-edit')) : '');
+    }, true);
+    /* This handler is deliberately registered before core-app.js. It prevents the
+       legacy document-level change handler from treating an image selection as a
+       product-list refresh. */
+    document.addEventListener('change', function (event) {
+      var input = event.target;
+      if (!input || (input.id !== 'ftpmMainFile' && input.id !== 'ftpmGalleryFiles')) return;
+      event.stopImmediatePropagation();
+      if (window.__ftpmQueueFiles) window.__ftpmQueueFiles(input.files, input.id === 'ftpmMainFile');
     }, true);
     replaceLegacyTriggers();
     new MutationObserver(function () {
       replaceLegacyTriggers();
       /* A late legacy product refresh can replace the form with its listing. Restore
          the active form after that stale render has completed. */
+      /* Restore only when the legacy Products listing has appeared. */
       if (!activeScreen || byId('ftpmTitle') || !byId('ftaAddProduct')) return;
       clearTimeout(restoreTimer);
       restoreTimer = setTimeout(function () {
         if (activeScreen && !byId('ftpmTitle')) open(activeScreen.productId);
       }, 0);
     }).observe(document.documentElement, { childList: true, subtree: true });
+    /* Covers a delayed legacy redraw without relying on an individual mutation. */
+    setInterval(function () {
+      if (!activeScreen || byId('ftpmTitle') || !byId('ftaAddProduct')) return;
+      rememberOpenForm();
+      open(activeScreen.productId);
+    }, 180);
   }
   var css = '#ftaModules{width:100%;max-width:none!important}.ftpm-page{width:100%;max-width:none;margin:0;padding:8px 0 42px;box-sizing:border-box}.ftpm-head{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:18px}.ftpm-head h1{margin:5px 0;font-size:34px;letter-spacing:-.03em}.ftpm-head p{color:#718096;margin:0}.ftpm-actions{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin-top:18px;padding:14px 20px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 10px 28px rgba(15,23,42,.12);position:sticky;bottom:12px;z-index:5}.ftpm-actions .fta-module-btn{min-width:132px;height:44px}.ftpm-status{margin-right:auto;color:#137333;font-weight:700}.ftpm-status.error{color:#b42318}.ftpm-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(340px,.8fr);gap:18px;width:100%;align-items:start}.ftpm-card{display:block!important;visibility:visible!important;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;min-width:0;box-sizing:border-box;box-shadow:0 10px 25px rgba(15,23,42,.035)}.ftpm-card h2{font-size:17px;margin:0 0 18px;color:#17253d}.ftpm-card label{display:block;font-size:11px;font-weight:800;letter-spacing:.055em;text-transform:uppercase;margin:15px 0;color:#5e718d}.ftpm-card input,.ftpm-card textarea{width:100%;box-sizing:border-box;margin-top:7px;border:1px solid #dce3ea;border-radius:10px;padding:12px;font:500 14px/1.35 inherit;text-transform:none;letter-spacing:normal;background:#fff;color:#17253d;transition:border-color .15s,box-shadow .15s}.ftpm-card input:focus,.ftpm-card textarea:focus,.ftpm-editor:focus{outline:0;border-color:#ff5b25;box-shadow:0 0 0 3px rgba(255,91,37,.12)}.ftpm-card input[readonly]{background:#f8fafc;color:#718096}.ftpm-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.ftpm-chips{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}.ftpm-chip{background:#fff;border:1px solid #dce3ea;border-radius:999px;padding:8px 11px;cursor:pointer;font-weight:700;color:#34445b}.ftpm-chip:hover{border-color:#ff5b25;color:#bd3e13}.ftpm-chip.selected{background:#fff2ed;border-color:#ff5b25;color:#bd3e13}.ftpm-note{font-size:12px;color:#718096}.ftpm-toolbar{display:flex;gap:7px;flex-wrap:wrap;margin:-3px 0 9px}.ftpm-toolbar button{border:1px solid #dce3ea;background:#fff;border-radius:8px;padding:8px 11px;cursor:pointer;color:#17253d}.ftpm-toolbar button:hover{border-color:#ff5b25;color:#bd3e13}.ftpm-editor{border:1px solid #dce3ea;border-radius:10px;min-height:165px;padding:13px;line-height:1.65;background:#fff}.ftpm-editor:empty:before{content:attr(data-placeholder);color:#94a3b8}.ftpm-editor ul{padding-left:22px}.ftpm-drop{border:2px dashed #cbd5e1!important;border-radius:11px;padding:18px!important;text-align:center;cursor:pointer;background:#f8fafc;transition:.15s}.ftpm-drop.drag,.ftpm-drop:hover{border-color:#ff5b25!important;background:#fff8f5}.ftpm-drop input{display:block;border:0;padding:7px 0 0;margin:auto;background:transparent}.ftpm-main-preview{min-height:210px;border:1px solid #e2e8f0;border-radius:11px;display:grid;place-items:center;overflow:hidden;color:#94a3b8;background:#fbfcfe;position:relative}.ftpm-main-preview img{width:100%;height:240px;object-fit:cover}.ftpm-main-preview button{position:absolute;right:10px;top:10px}.ftpm-gallery-title{margin-top:20px;font-weight:800;color:#17253d}.ftpm-gallery-title span{font-size:12px;color:#718096;font-weight:500}.ftpm-gallery{display:flex;gap:8px;overflow:auto;padding:10px 0}.ftpm-gallery figure{margin:0;position:relative;flex:0 0 84px}.ftpm-gallery img{width:84px;height:84px;object-fit:cover;border-radius:8px}.ftpm-gallery button{position:absolute;right:-5px;top:-5px;border:0;border-radius:50%;width:22px;height:22px;background:#b42318;color:#fff}@media(max-width:800px){.ftpm-grid{grid-template-columns:1fr}.ftpm-head{display:block}.ftpm-head button{margin-top:12px}.ftpm-two{grid-template-columns:1fr}.ftpm-actions{flex-wrap:wrap}.ftpm-status{width:100%}}';
   var style = document.createElement('style'); style.id = 'ftpm-product-management-styles'; style.textContent = css; document.head.appendChild(style); window.FlowTradeProductManagementOpen = open; install(); if (window.__ftpmPendingProductOpen != null) { var pending = window.__ftpmPendingProductOpen; window.__ftpmPendingProductOpen = null; open(pending === '__new__' ? '' : pending); }
