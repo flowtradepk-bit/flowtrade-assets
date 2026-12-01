@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   if (!/\/p\/flowtrade-admin(?:\.html)?\/?$/i.test(location.pathname)) return;
+  window.__ftplUseProductListing = true;
 
   var cfg = window.LUXORA_CONFIG || {};
   var state = null;
