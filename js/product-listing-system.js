@@ -231,15 +231,26 @@
   function guardLegacyProductRefresh(active) {
     var legacyModal = el('ftaProductModal');
     window.__ftplEditorOpen = !!active;
+    if (active && !legacyModal) {
+      legacyModal = document.createElement('div');
+      legacyModal.id = 'ftaProductModal';
+      legacyModal.className = 'fta-modal ftpl-guard ftpl-refresh-sentinel';
+      document.body.appendChild(legacyModal);
+    }
     if (!legacyModal) return;
     legacyModal.classList.toggle('ftpl-guard', !!active);
     legacyModal.classList.toggle('open', !!active);
-    if (active) legacyModal.setAttribute('aria-hidden', 'true'); else legacyModal.removeAttribute('aria-hidden');
+    if (active) {
+      legacyModal.setAttribute('aria-hidden', 'true');
+    } else {
+      legacyModal.removeAttribute('aria-hidden');
+      if (legacyModal.classList.contains('ftpl-refresh-sentinel')) legacyModal.remove();
+    }
   }
   function open(id) {
     var mount = el('ftaModules'); if (!mount) return;
-    guardLegacyProductRefresh(true);
     initialState(id); mount.style.display = 'block'; mount.innerHTML = html(); fillFields(); bind();
+    guardLegacyProductRefresh(true);
     var view = el('ftaOrdersView'); if (view) view.style.display = 'none';
     document.body.classList.add('ftpl-open'); window.scrollTo(0, 0);
   }
