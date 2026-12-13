@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  var BUILD = '20261213-1';
+  var BUILD = '20261213-2';
   var state = window.__ftPublicReviewSummary = window.__ftPublicReviewSummary || {};
   state.build = BUILD;
 
@@ -116,6 +116,20 @@
     if (!id || !host) return;
     installStyles();
     requestReviews(id).then(function (reviews) { render(host, reviews); });
+    if (!host.dataset.ftRatingsSummaryWatching) {
+      host.dataset.ftRatingsSummaryWatching = '1';
+      var timer = 0;
+      var observer = new MutationObserver(function () {
+        /* core-app replaces #proReviews after its own JSONP response. Reapply only
+           when that renderer has removed this summary; do not react to our render. */
+        if (q('.ft-ratings-summary', host)) return;
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          requestReviews(id).then(function (reviews) { render(host, reviews); });
+        }, 30);
+      });
+      observer.observe(host, { childList: true });
+    }
   }
   [0, 350, 1100, 2400].forEach(function (delay) { setTimeout(boot, delay); });
 }());
