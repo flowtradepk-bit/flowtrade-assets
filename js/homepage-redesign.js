@@ -1,7 +1,7 @@
 /* FlowTrade homepage layout. Homepage-only; catalog data remains authoritative. */
 (function () {
   'use strict';
-  var BUILD = '20261213-1';
+  var BUILD = '20261213-3';
   var cfg = window.LUXORA_CONFIG || {};
   var home = window.__ftHomepageRedesign = window.__ftHomepageRedesign || {};
   home.build = BUILD;
@@ -46,6 +46,16 @@
       }).filter(function (p) { return p.id && p.title; }) : [];
     });
   }
+  function liveCardProducts() {
+    return qa('.product-card[data-id]').map(function (card) {
+      var id = String(card.getAttribute('data-id') || '').trim();
+      if (!id || /^demo-/i.test(id)) return null;
+      var title = String(card.getAttribute('data-title') || (q('.product-title', card) || {}).textContent || '').trim();
+      var link = q('a[href]', card), photo = q('img[src]', card), priceText = (q('.price', card) || {}).textContent || '';
+      var price = Number(String(priceText).replace(/[^0-9.]/g, '')) || Number(card.getAttribute('data-price') || 0);
+      return title ? { id:id, title:title, url:String(card.getAttribute('data-url') || (link && link.href) || ''), image:image(card.getAttribute('data-image') || (photo && photo.src)), price:price, oldPrice:0, off:0, category:String(card.getAttribute('data-category') || 'Product').split(' ')[0], labels:String(card.getAttribute('data-category') || '').split(' '), createdAt:'' } : null;
+    }).filter(Boolean);
+  }
   function loadSales() { return jsonp('sales=1', 'Sales').then(function (response) { return response && response.success && response.counts ? response.counts : {}; }); }
   function productCard(p) {
     return '<article class="ft-home-card" data-ft-product-id="' + esc(p.id) + '"><a class="ft-home-image" href="' + esc(p.url) + '"><img loading="lazy" src="' + esc(p.image) + '" alt="' + esc(p.title) + '" />' + (p.off ? '<span>-' + p.off + '%</span>' : '') + '</a><div class="ft-home-card-copy"><div class="ft-home-category">' + esc(p.category) + '</div><a class="ft-home-title" href="' + esc(p.url) + '">' + esc(p.title) + '</a><div class="ft-home-price">' + (p.price ? money(p.price) : 'Price on request') + (p.off ? '<del>' + money(p.oldPrice) + '</del>' : '') + '</div></div></article>';
@@ -70,10 +80,12 @@
   function render() {
     var hero = q('.hero[data-hero-slider]');
     if (!hero || q('#ftHomepageRedesign')) return;
-    qa('main > section, main > .content-widgets').forEach(function (node) { if (node !== hero) node.style.display = 'none'; });
+    /* The hero can be inside main in some Blogger renders. Never hide it. */
+    qa('main > section, main > .content-widgets').forEach(function (node) { if (node !== hero && !node.classList.contains('hero')) node.style.display = 'none'; });
     var search = document.createElement('div'); search.id = 'ftHomepageSearch'; search.className = 'ft-home-shell';
     search.innerHTML = '<div class="ft-home-wrap"><section class="ft-home-search"><form id="ftHomeSearchForm" action="/search" method="get"><span>⌕</span><input id="ftHomeSearchInput" name="q" type="search" autocomplete="off" aria-label="Search products" /><button type="submit">Search</button></form></section></div>';
-    hero.insertAdjacentElement('beforebegin', search);
+    /* Header is stable; placing search after it guarantees it sits above hero. */
+    (q('header') || hero.parentNode).insertAdjacentElement('afterend', search);
     var root = document.createElement('div'); root.id = 'ftHomepageRedesign'; root.className = 'ft-home-shell'; hero.insertAdjacentElement('afterend', root);
     var recentIds = readJSON('ft_recent_products', []), recent = unique(recentIds.map(function (id) { return allProducts.filter(function (p) { return p.id === id; })[0]; }), 8);
     var popular = unique(allProducts.filter(function (p) { return Number(sales[p.id] || 0) > 0; }).sort(function (a,b) { return Number(sales[b.id] || 0) - Number(sales[a.id] || 0); }), 8);
@@ -131,8 +143,26 @@
     rememberViewedProduct(); if (!homepageOnly()) return;
     installStyles();
     Promise.all([loadCatalog(), loadSales(), jsonp('storefront=1', 'Storefront')]).then(function (results) {
-      allProducts = results[0]; sales = results[1]; categories = results[2] && results[2].categories || [];
-      render();
+      allProducts = results[0].length ? results[0] : (Array.isArray(window.LUXORA_PRODUCTS) ? window.LUXORA_PRODUCTS : []);
+      sales = results[1]; categories = results[2] && results[2].categories || [];
+      if (allProducts.length) return render();
+      /* Core app already owns the catalogue request. Wait for its real cards or
+         window cache; never show an empty redesign while that request is late. */
+      var attempts = 0;
+      var waitForCatalog = function () {
+        var coreProducts = Array.isArray(window.LUXORA_PRODUCTS) ? window.LUXORA_PRODUCTS : [];
+        var pageProducts = liveCardProducts();
+        if (coreProducts.length || pageProducts.length) {
+          allProducts = coreProducts.length ? coreProducts : pageProducts;
+          render();
+          return;
+        }
+        attempts++;
+        if (attempts < 12) return setTimeout(waitForCatalog, 700);
+        /* One final direct retry. If it fails, keep the existing homepage intact. */
+        loadCatalog().then(function (products) { if (products.length) { allProducts = products; render(); } });
+      };
+      waitForCatalog();
     });
   }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
