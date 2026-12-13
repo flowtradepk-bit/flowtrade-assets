@@ -1,7 +1,7 @@
 /* FlowTrade homepage layout. Homepage-only; catalog data remains authoritative. */
 (function () {
   'use strict';
-  var BUILD = '20261213-4';
+  var BUILD = '20261213-5';
   var cfg = window.LUXORA_CONFIG || {};
   var home = window.__ftHomepageRedesign = window.__ftHomepageRedesign || {};
   home.build = BUILD;
@@ -82,7 +82,7 @@
   function productSection(title, eyebrow, products, extra, options) {
     if (!products.length) return '';
     var id = 'ftHomeRow' + (++rowSerial), timer = options && options.timer ? '<div class="ft-home-flash-timer" aria-live="polite"><span>Deals refresh in</span><b data-ft-flash-timer>--:--:--</b></div>' : '';
-    var controls = '<div class="ft-home-row-controls"><button type="button" class="ft-home-view-all" data-ft-row-all="' + id + '">View All</button><button type="button" class="ft-home-row-next" aria-label="Show more products" data-ft-row-next="' + id + '">›</button></div>';
+    var controls = '<div class="ft-home-row-controls"><button type="button" class="ft-home-view-all" data-ft-row-all="' + id + '">View All</button><button type="button" class="ft-home-row-previous" aria-label="Show previous products" data-ft-row-previous="' + id + '">‹</button><button type="button" class="ft-home-row-next" aria-label="Show more products" data-ft-row-next="' + id + '">›</button></div>';
     return '<section class="ft-home-section ft-home-row-section ' + (extra || '') + '"><div class="ft-home-section-head"><div><span>' + esc(eyebrow || '') + '</span><h2>' + esc(title) + '</h2>' + timer + '</div>' + controls + '</div><div class="ft-home-product-row" id="' + id + '">' + products.map(productCard).join('') + '</div></section>';
   }
   function hasCategory(p, terms) { var value = clean([p.category].concat(p.labels || []).join(' ')); return terms.some(function (term) { return value.indexOf(clean(term)) !== -1; }); }
@@ -91,6 +91,10 @@
     var map = {};
     products.forEach(function (p) { var name = String(p.category || '').trim(); if (name && !map[clean(name)]) map[clean(name)] = { name:name, product:p }; });
     return Object.keys(map).slice(0, 12).map(function (key) { var item = map[key]; return '<a class="ft-home-category-card" href="' + esc(categoryHref(item.name)) + '"><img loading="lazy" src="' + esc(item.product.image) + '" alt="' + esc(item.name) + '" /><span>' + esc(item.name) + '</span></a>'; }).join('');
+  }
+  function categorySection(products) {
+    var id = 'ftHomeCategories' + (++rowSerial);
+    return '<section class="ft-home-section ft-home-category-section"><div class="ft-home-section-head"><div><span>SHOP BY CATEGORY</span><h2>Popular Categories</h2></div><div class="ft-home-row-controls"><button type="button" class="ft-home-row-previous" aria-label="Show previous categories" data-ft-row-previous="' + id + '">‹</button><button type="button" class="ft-home-row-next" aria-label="Show more categories" data-ft-row-next="' + id + '">›</button></div></div><div class="ft-home-categories ft-home-category-row" id="' + id + '">' + categoryCards(products) + '</div></section>';
   }
   function banner(kind, heading, body, href, action) {
     return '<a class="ft-home-banner ft-home-banner-' + kind + '" href="' + esc(href) + '"><div><small>FLOWTRADE COLLECTION</small><h2>' + esc(heading) + '</h2><p>' + esc(body) + '</p><b>' + esc(action) + ' →</b></div><i aria-hidden="true"></i></a>';
@@ -114,10 +118,10 @@
     var women = unique(allProducts.filter(function (p) { return hasCategory(p, ['Women', "Women's Fashion"]); }));
     var undergarments = unique(allProducts.filter(function (p) { return hasCategory(p, ['Undergarments', 'Underwear', 'Lingerie']); }));
     var inspired = unique((recent.length ? recent.reduce(function (set, item) { return set.concat(allProducts.filter(function (p) { return p.id !== item.id && (clean(p.category) === clean(item.category) || hasCategory(p, item.labels || [])); })); }, []) : popular.concat(newest)));
-    var featuredIds = {}; [sale, inspired, recent, popular, newest, undergarments, men, women].forEach(function (list) { list.forEach(function (p) { featuredIds[p.id] = true; }); });
-    var explore = allProducts.filter(function (p) { return !featuredIds[p.id]; });
+    /* Explore More must always remain available, even if all products appear above. */
+    var explore = allProducts.slice();
     root.innerHTML = '<div class="ft-home-wrap">' +
-      section('Popular Categories', 'SHOP BY CATEGORY', '<div class="ft-home-categories">' + categoryCards(allProducts) + '</div>') +
+      categorySection(allProducts) +
       '<section class="ft-home-services"><a href="/search?info=shipping"><b>◈ Cash on Delivery</b><span>Available where supported</span></a><a href="/search?info=track-order"><b>⌁ Track Your Order</b><span>Check your delivery status</span></a><a href="/search?info=contact"><b>◌ Customer Support</b><span>We are here to help</span></a><a href="/search?info=returns"><b>↻ Easy Returns</b><span>See return information</span></a></section>' +
       banner('first', 'Everyday finds. Better value.', 'Discover practical picks for your routine.', '/search', 'Shop all') +
       productSection('Flash Sale', 'GENUINE SAVINGS', sale, 'ft-home-flash', { timer:true }) +
@@ -144,6 +148,12 @@
     ['focus','input'].forEach(function (event) { input.addEventListener(event, function () { active = false; clearInterval(timer); input.placeholder = ''; }); });
   }
   function bindRows() {
+    qa('[data-ft-row-previous]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var row = document.getElementById(button.getAttribute('data-ft-row-previous'));
+        if (row) row.scrollBy({ left:-Math.max(220, Math.floor(row.clientWidth * 0.86)), behavior:'smooth' });
+      });
+    });
     qa('[data-ft-row-next]').forEach(function (button) {
       button.addEventListener('click', function () {
         var row = document.getElementById(button.getAttribute('data-ft-row-next'));
@@ -190,35 +200,52 @@
   function installRefinementStyles() {
     if (q('#ftHomepageRefinementStyles')) return;
     var style = document.createElement('style'); style.id = 'ftHomepageRefinementStyles';
-    style.textContent = '.ft-home-row-section .ft-home-section-head{align-items:center}.ft-home-row-controls{display:flex;gap:8px;align-items:center}.ft-home-view-all,.ft-home-row-next{border:1px solid #ff5b2e;background:#fff;color:#d94720;border-radius:8px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}.ft-home-view-all{padding:9px 12px}.ft-home-row-next{width:38px;height:38px;font-size:28px;line-height:1}.ft-home-product-row{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 60px)/6);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 1px 10px}.ft-home-product-row::-webkit-scrollbar{display:none}.ft-home-product-row .ft-home-card{scroll-snap-align:start}.ft-home-product-row-expanded{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-flow:row;overflow:visible}.ft-home-card-meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;font-size:11px;line-height:1.25}.ft-home-rating{color:#c78300;font-weight:800}.ft-home-rating em{color:#718096;font-style:normal;font-weight:600}.ft-home-sold{color:#e25525;font-weight:800}.ft-home-flash-timer{display:flex;gap:7px;align-items:center;margin-top:8px;font-size:12px;color:#52667d}.ft-home-flash-timer span{color:#52667d!important;letter-spacing:0!important}.ft-home-flash-timer b{background:#102a43;border-radius:6px;color:#fff;padding:4px 7px;letter-spacing:.06em}@media(max-width:900px){.ft-home-product-row{grid-auto-columns:calc((100% - 36px)/4)}.ft-home-product-row-expanded{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:580px){.ft-home-row-section .ft-home-section-head{align-items:flex-end}.ft-home-row-controls{gap:5px}.ft-home-view-all{padding:8px 9px;font-size:12px}.ft-home-product-row{grid-auto-columns:calc((100% - 12px)/2);gap:9px}.ft-home-product-row-expanded{grid-template-columns:repeat(2,minmax(0,1fr))}.ft-home-row-next{width:34px;height:34px}.ft-home-flash-timer{font-size:11px}}';
+    style.textContent = '.ft-home-row-section .ft-home-section-head,.ft-home-category-section .ft-home-section-head{align-items:center}.ft-home-row-controls{display:flex;gap:8px;align-items:center}.ft-home-view-all,.ft-home-row-next,.ft-home-row-previous{border:1px solid #ff5b2e;background:#fff;color:#d94720;border-radius:8px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}.ft-home-view-all{padding:9px 12px}.ft-home-row-next,.ft-home-row-previous{width:38px;height:38px;font-size:28px;line-height:1}.ft-home-product-row{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 60px)/6);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 1px 10px}.ft-home-product-row::-webkit-scrollbar,.ft-home-category-row::-webkit-scrollbar{display:none}.ft-home-product-row .ft-home-card{scroll-snap-align:start}.ft-home-product-row-expanded{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-flow:row;overflow:visible}.ft-home-category-row{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 60px)/6);grid-template-columns:none;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.ft-home-category-row .ft-home-category-card{min-width:0;scroll-snap-align:start}.ft-home-card-meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;font-size:11px;line-height:1.25}.ft-home-rating{color:#c78300;font-weight:800}.ft-home-rating em{color:#718096;font-style:normal;font-weight:600}.ft-home-sold{color:#e25525;font-weight:800}.ft-home-flash-timer{display:flex;gap:7px;align-items:center;margin-top:8px;font-size:12px;color:#52667d}.ft-home-flash-timer span{color:#52667d!important;letter-spacing:0!important}.ft-home-flash-timer b{background:#102a43;border-radius:6px;color:#fff;padding:4px 7px;letter-spacing:.06em}@media(max-width:900px){.ft-home-product-row,.ft-home-category-row{grid-auto-columns:calc((100% - 36px)/4)}.ft-home-product-row-expanded{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:580px){.ft-home-row-section .ft-home-section-head,.ft-home-category-section .ft-home-section-head{align-items:flex-end}.ft-home-row-controls{gap:5px}.ft-home-view-all{padding:8px 9px;font-size:12px}.ft-home-product-row,.ft-home-category-row{grid-auto-columns:calc((100% - 12px)/2);gap:9px}.ft-home-product-row-expanded{grid-template-columns:repeat(2,minmax(0,1fr))}.ft-home-row-next,.ft-home-row-previous{width:34px;height:34px}.ft-home-flash-timer{font-size:11px}}';
     document.head.appendChild(style);
   }
   function homepageOnly() { return location.pathname === '/' || location.pathname === '/index.html'; }
+  function rerenderHomepage() {
+    var root = q('#ftHomepageRedesign'), search = q('#ftHomepageSearch');
+    if (root) root.parentNode.removeChild(root);
+    if (search) search.parentNode.removeChild(search);
+    rowSerial = 0; render();
+  }
+  function waitForCoreCatalog() {
+    var attempts = 0;
+    var check = function () {
+      var coreProducts = Array.isArray(window.LUXORA_PRODUCTS) ? window.LUXORA_PRODUCTS : [];
+      var pageProducts = liveCardProducts();
+      if (coreProducts.length || pageProducts.length) {
+        allProducts = coreProducts.length ? coreProducts : pageProducts;
+        render(); return;
+      }
+      attempts++;
+      if (attempts < 8) return setTimeout(check, 350);
+    };
+    check();
+  }
   function start() {
     rememberViewedProduct(); if (!homepageOnly()) return;
     installStyles(); installRefinementStyles();
-    Promise.all([loadCatalog(), loadSales(), loadReviews(), jsonp('storefront=1', 'Storefront')]).then(function (results) {
-      allProducts = results[0].length ? results[0] : (Array.isArray(window.LUXORA_PRODUCTS) ? window.LUXORA_PRODUCTS : []);
-      sales = results[1]; ratings = ratingIndex(results[2]); categories = results[3] && results[3].categories || [];
-      if (allProducts.length) return render();
-      /* Core app already owns the catalogue request. Wait for its real cards or
-         window cache; never show an empty redesign while that request is late. */
-      var attempts = 0;
-      var waitForCatalog = function () {
-        var coreProducts = Array.isArray(window.LUXORA_PRODUCTS) ? window.LUXORA_PRODUCTS : [];
-        var pageProducts = liveCardProducts();
-        if (coreProducts.length || pageProducts.length) {
-          allProducts = coreProducts.length ? coreProducts : pageProducts;
-          render();
-          return;
-        }
-        attempts++;
-        if (attempts < 12) return setTimeout(waitForCatalog, 700);
-        /* One final direct retry. If it fails, keep the existing homepage intact. */
-        loadCatalog().then(function (products) { if (products.length) { allProducts = products; render(); } });
-      };
-      waitForCatalog();
+    /* Render immediately from the core cache when available. Reviews and sales
+       enrich the cards afterwards instead of delaying the whole homepage. */
+    var cached = Array.isArray(window.LUXORA_PRODUCTS) ? window.LUXORA_PRODUCTS : liveCardProducts();
+    if (cached.length) { allProducts = cached; render(); }
+    else waitForCoreCatalog();
+    loadCatalog().then(function (products) {
+      if (!products.length) return;
+      allProducts = products;
+      q('#ftHomepageRedesign') ? rerenderHomepage() : render();
     });
+    loadSales().then(function (counts) {
+      sales = counts || {};
+      if (q('#ftHomepageRedesign')) rerenderHomepage();
+    });
+    loadReviews().then(function (reviews) {
+      ratings = ratingIndex(reviews);
+      if (q('#ftHomepageRedesign')) rerenderHomepage();
+    });
+    jsonp('storefront=1', 'Storefront').then(function (result) { categories = result && result.categories || []; });
   }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
 }());
