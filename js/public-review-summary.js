@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  var BUILD = '20261213-2';
+  var BUILD = '20261213-3';
   var state = window.__ftPublicReviewSummary = window.__ftPublicReviewSummary || {};
   state.build = BUILD;
 
@@ -131,5 +131,22 @@
       observer.observe(host, { childList: true });
     }
   }
-  [0, 350, 1100, 2400].forEach(function (delay) { setTimeout(boot, delay); });
+  function waitForProductReviewsHost() {
+    var id = productId();
+    if (!id) return;
+    if (q('#proReviews')) { boot(); return; }
+    var observer = new MutationObserver(function () {
+      if (q('#proReviews')) {
+        observer.disconnect();
+        boot();
+      }
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    setTimeout(function () { observer.disconnect(); }, 20000);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', waitForProductReviewsHost);
+  } else {
+    waitForProductReviewsHost();
+  }
 }());
