@@ -1,7 +1,7 @@
 /* FlowTrade homepage layout. Homepage-only; catalog data remains authoritative. */
 (function () {
   'use strict';
-  var BUILD = '20261213-5';
+  var BUILD = '20261213-6';
   var cfg = window.LUXORA_CONFIG || {};
   var home = window.__ftHomepageRedesign = window.__ftHomepageRedesign || {};
   home.build = BUILD;
@@ -14,6 +14,7 @@
   function image(v) { return String(v || '').trim() || 'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=800&q=80'; }
   function money(v) { return String(cfg.CURRENCY_SYMBOL || 'PKR ') + Number(v || 0).toLocaleString(); }
   function categoryHref(name) { return '/search/label/' + encodeURIComponent(name); }
+  function collectionHref(key) { return '/search?ftCollection=' + encodeURIComponent(key); }
   function currentProductId() { return String(new URLSearchParams(location.search).get('product') || '').trim(); }
   function readJSON(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (ignore) { return fallback; } }
   function saveJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (ignore) {} }
@@ -81,8 +82,8 @@
   }
   function productSection(title, eyebrow, products, extra, options) {
     if (!products.length) return '';
-    var id = 'ftHomeRow' + (++rowSerial), timer = options && options.timer ? '<div class="ft-home-flash-timer" aria-live="polite"><span>Deals refresh in</span><b data-ft-flash-timer>--:--:--</b></div>' : '';
-    var controls = '<div class="ft-home-row-controls"><button type="button" class="ft-home-view-all" data-ft-row-all="' + id + '">View All</button><button type="button" class="ft-home-row-previous" aria-label="Show previous products" data-ft-row-previous="' + id + '">‹</button><button type="button" class="ft-home-row-next" aria-label="Show more products" data-ft-row-next="' + id + '">›</button></div>';
+    var id = 'ftHomeRow' + (++rowSerial), key = options && options.key || 'all', timer = options && options.timer ? '<div class="ft-home-flash-timer" aria-live="polite"><span>Deals refresh in</span><b data-ft-flash-timer>--:--:--</b></div>' : '';
+    var controls = '<div class="ft-home-row-controls"><a class="ft-home-view-all" href="' + esc(collectionHref(key)) + '">View All</a><button type="button" class="ft-home-row-previous" aria-label="Show previous products" data-ft-row-previous="' + id + '">‹</button><button type="button" class="ft-home-row-next" aria-label="Show more products" data-ft-row-next="' + id + '">›</button></div>';
     return '<section class="ft-home-section ft-home-row-section ' + (extra || '') + '"><div class="ft-home-section-head"><div><span>' + esc(eyebrow || '') + '</span><h2>' + esc(title) + '</h2>' + timer + '</div>' + controls + '</div><div class="ft-home-product-row" id="' + id + '">' + products.map(productCard).join('') + '</div></section>';
   }
   function hasCategory(p, terms) { var value = clean([p.category].concat(p.labels || []).join(' ')); return terms.some(function (term) { return value.indexOf(clean(term)) !== -1; }); }
@@ -124,15 +125,15 @@
       categorySection(allProducts) +
       '<section class="ft-home-services"><a href="/search?info=shipping"><b>◈ Cash on Delivery</b><span>Available where supported</span></a><a href="/search?info=track-order"><b>⌁ Track Your Order</b><span>Check your delivery status</span></a><a href="/search?info=contact"><b>◌ Customer Support</b><span>We are here to help</span></a><a href="/search?info=returns"><b>↻ Easy Returns</b><span>See return information</span></a></section>' +
       banner('first', 'Everyday finds. Better value.', 'Discover practical picks for your routine.', '/search', 'Shop all') +
-      productSection('Flash Sale', 'GENUINE SAVINGS', sale, 'ft-home-flash', { timer:true }) +
-      productSection('Inspired by Your Browsing', 'PICKED FOR YOU', inspired) +
-      productSection('Recently Viewed', 'YOUR HISTORY', recent) +
-      productSection('Top Selling Products', 'TOP RATED BY CUSTOMERS', popular) +
-      productSection('Latest Products', 'JUST ADDED', newest) +
-      productSection('Undergarments', 'SHOP THE CATEGORY', undergarments) +
-      productSection("Men's Fashion", 'STYLE EDIT', men) +
+      productSection('Flash Sale', 'GENUINE SAVINGS', sale, 'ft-home-flash', { timer:true, key:'flash' }) +
+      productSection('Inspired by Your Browsing', 'PICKED FOR YOU', inspired, '', { key:'inspired' }) +
+      productSection('Recently Viewed', 'YOUR HISTORY', recent, '', { key:'recent' }) +
+      productSection('Top Selling Products', 'TOP RATED BY CUSTOMERS', popular, '', { key:'top-rated' }) +
+      productSection('Latest Products', 'JUST ADDED', newest, '', { key:'latest' }) +
+      productSection('Undergarments', 'SHOP THE CATEGORY', undergarments, '', { key:'undergarments' }) +
+      productSection("Men's Fashion", 'STYLE EDIT', men, '', { key:'men' }) +
       banner('men', 'Modern essentials for him.', 'Refresh your everyday wardrobe with confidence.', categoryHref('Men'), "Shop men's fashion") +
-      productSection("Women's Fashion", 'STYLE EDIT', women) +
+      productSection("Women's Fashion", 'STYLE EDIT', women, '', { key:'women' }) +
       '<section class="ft-home-section"><div class="ft-home-section-head"><div><span>DISCOVER MORE</span><h2>Explore More</h2></div></div><div class="ft-home-product-grid" id="ftExploreGrid"></div><div class="ft-home-load-wrap"><button id="ftExploreMore" type="button">Load More Products</button><p id="ftExploreStatus" aria-live="polite"></p></div></section>' +
       '<section class="ft-home-newsletter"><div><span>FLOWTRADE UPDATES</span><h2>Find your next favourite.</h2><p>New arrivals and useful shopping updates, when newsletter subscriptions become available.</p></div><form id="ftHomeNewsletter" novalidate="novalidate"><input type="email" required="required" aria-label="Email address" placeholder="Your email address" /><button type="submit">Subscribe</button><small id="ftNewsletterStatus" aria-live="polite"></small></form></section>' +
       '</div>';
@@ -203,6 +204,29 @@
     style.textContent = '.ft-home-row-section .ft-home-section-head,.ft-home-category-section .ft-home-section-head{align-items:center}.ft-home-row-controls{display:flex;gap:8px;align-items:center}.ft-home-view-all,.ft-home-row-next,.ft-home-row-previous{border:1px solid #ff5b2e;background:#fff;color:#d94720;border-radius:8px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}.ft-home-view-all{padding:9px 12px}.ft-home-row-next,.ft-home-row-previous{width:38px;height:38px;font-size:28px;line-height:1}.ft-home-product-row{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 60px)/6);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 1px 10px}.ft-home-product-row::-webkit-scrollbar,.ft-home-category-row::-webkit-scrollbar{display:none}.ft-home-product-row .ft-home-card{scroll-snap-align:start}.ft-home-product-row-expanded{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-flow:row;overflow:visible}.ft-home-category-row{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 60px)/6);grid-template-columns:none;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.ft-home-category-row .ft-home-category-card{min-width:0;scroll-snap-align:start}.ft-home-card-meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;font-size:11px;line-height:1.25}.ft-home-rating{color:#c78300;font-weight:800}.ft-home-rating em{color:#718096;font-style:normal;font-weight:600}.ft-home-sold{color:#e25525;font-weight:800}.ft-home-flash-timer{display:flex;gap:7px;align-items:center;margin-top:8px;font-size:12px;color:#52667d}.ft-home-flash-timer span{color:#52667d!important;letter-spacing:0!important}.ft-home-flash-timer b{background:#102a43;border-radius:6px;color:#fff;padding:4px 7px;letter-spacing:.06em}@media(max-width:900px){.ft-home-product-row,.ft-home-category-row{grid-auto-columns:calc((100% - 36px)/4)}.ft-home-product-row-expanded{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:580px){.ft-home-row-section .ft-home-section-head,.ft-home-category-section .ft-home-section-head{align-items:flex-end}.ft-home-row-controls{gap:5px}.ft-home-view-all{padding:8px 9px;font-size:12px}.ft-home-product-row,.ft-home-category-row{grid-auto-columns:calc((100% - 12px)/2);gap:9px}.ft-home-product-row-expanded{grid-template-columns:repeat(2,minmax(0,1fr))}.ft-home-row-next,.ft-home-row-previous{width:34px;height:34px}.ft-home-flash-timer{font-size:11px}}';
     document.head.appendChild(style);
   }
+  function collectionDetails(key) {
+    var recentIds = readJSON('ft_recent_products', []), recent = unique(recentIds.map(function (id) { return allProducts.filter(function (p) { return p.id === id; })[0]; }));
+    var newest = unique(allProducts.slice().sort(function (a,b) { return Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0); }));
+    var topRated = unique(allProducts.filter(function (p) { return ratings[p.id] && ratings[p.id].five > 0; }).sort(function (a,b) { var ar = ratings[a.id], br = ratings[b.id]; return (br.average - ar.average) || (br.count - ar.count) || (Number(sales[b.id] || 0) - Number(sales[a.id] || 0)); }));
+    var map = {
+      'flash': ['Flash Sale', allProducts.filter(function (p) { return p.off > 0; })],
+      'recent': ['Recently Viewed', recent],
+      'top-rated': ['Top Selling Products', topRated],
+      'latest': ['Latest Products', newest],
+      'undergarments': ['Undergarments', allProducts.filter(function (p) { return hasCategory(p, ['Undergarments', 'Underwear', 'Lingerie']); })],
+      'men': ["Men's Fashion", allProducts.filter(function (p) { return hasCategory(p, ['Men', "Men's Fashion"]); })],
+      'women': ["Women's Fashion", allProducts.filter(function (p) { return hasCategory(p, ['Women', "Women's Fashion"]); })],
+      'inspired': ['Inspired by Your Browsing', recent.length ? recent.reduce(function (set, item) { return set.concat(allProducts.filter(function (p) { return p.id !== item.id && (clean(p.category) === clean(item.category) || hasCategory(p, item.labels || [])); })); }, []) : newest]
+    };
+    return map[key] || ['Products', allProducts];
+  }
+  function renderCollectionRoute(key) {
+    var details = collectionDetails(key), title = details[0], products = unique(details[1]);
+    var main = q('main'); if (main) main.style.display = 'none';
+    var root = document.createElement('div'); root.id = 'ftCollectionResults'; root.className = 'ft-home-shell';
+    root.innerHTML = '<div class="ft-home-wrap"><section class="ft-home-section"><div class="ft-home-section-head"><div><span>FLOWTRADE COLLECTION</span><h2>' + esc(title) + '</h2></div><a class="ft-home-view-all" href="/">Home</a></div>' + (products.length ? '<div class="ft-home-product-grid">' + products.map(productCard).join('') + '</div>' : '<p class="ft-home-empty">No products are available in this collection yet.</p>') + '</section></div>';
+    (q('header') || document.body).insertAdjacentElement('afterend', root);
+  }
   function homepageOnly() { return location.pathname === '/' || location.pathname === '/index.html'; }
   function rerenderHomepage() {
     var root = q('#ftHomepageRedesign'), search = q('#ftHomepageSearch');
@@ -225,7 +249,16 @@
     check();
   }
   function start() {
-    rememberViewedProduct(); if (!homepageOnly()) return;
+    rememberViewedProduct();
+    var collection = location.pathname === '/search' ? String(new URLSearchParams(location.search).get('ftCollection') || '') : '';
+    if (collection) {
+      installStyles(); installRefinementStyles();
+      Promise.all([loadCatalog(), loadSales(), loadReviews()]).then(function (results) {
+        allProducts = results[0]; sales = results[1] || {}; ratings = ratingIndex(results[2]); renderCollectionRoute(collection);
+      });
+      return;
+    }
+    if (!homepageOnly()) return;
     installStyles(); installRefinementStyles();
     /* Render immediately from the core cache when available. Reviews and sales
        enrich the cards afterwards instead of delaying the whole homepage. */
