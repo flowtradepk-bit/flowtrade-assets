@@ -1,7 +1,7 @@
 /* FlowTrade homepage layout. Homepage-only; catalog data remains authoritative. */
 (function () {
   'use strict';
-  var BUILD = '20261213-6';
+  var BUILD = '20261213-7';
   var cfg = window.LUXORA_CONFIG || {};
   var home = window.__ftHomepageRedesign = window.__ftHomepageRedesign || {};
   home.build = BUILD;
@@ -224,8 +224,20 @@
     var details = collectionDetails(key), title = details[0], products = unique(details[1]);
     var main = q('main'); if (main) main.style.display = 'none';
     var root = document.createElement('div'); root.id = 'ftCollectionResults'; root.className = 'ft-home-shell';
-    root.innerHTML = '<div class="ft-home-wrap"><section class="ft-home-section"><div class="ft-home-section-head"><div><span>FLOWTRADE COLLECTION</span><h2>' + esc(title) + '</h2></div><a class="ft-home-view-all" href="/">Home</a></div>' + (products.length ? '<div class="ft-home-product-grid">' + products.map(productCard).join('') + '</div>' : '<p class="ft-home-empty">No products are available in this collection yet.</p>') + '</section></div>';
+    root.innerHTML = '<div class="ft-home-wrap"><section class="ft-home-section"><div class="ft-home-section-head"><div><span>FLOWTRADE COLLECTION</span><h2>' + esc(title) + '</h2></div><a class="ft-home-view-all" href="/">Home</a></div>' + (products.length ? '<div class="ft-home-product-grid" id="ftCollectionGrid"></div><div class="ft-home-load-wrap"><button id="ftCollectionLoadMore" type="button">Load More Products</button><p id="ftCollectionStatus" aria-live="polite"></p></div>' : '<p class="ft-home-empty">No products are available in this collection yet.</p>') + '</section></div>';
     (q('header') || document.body).insertAdjacentElement('afterend', root);
+    var grid = q('#ftCollectionGrid'), button = q('#ftCollectionLoadMore'), status = q('#ftCollectionStatus'), cursor = 0;
+    if (!grid || !button) return;
+    function loadBatch() {
+      button.disabled = true; button.textContent = 'Loading…';
+      var batch = products.slice(cursor, cursor + 60); cursor += batch.length;
+      grid.insertAdjacentHTML('beforeend', batch.map(productCard).join(''));
+      var complete = cursor >= products.length;
+      button.hidden = complete;
+      status.textContent = complete ? ('Showing all ' + products.length + ' products.') : ('Showing ' + cursor + ' of ' + products.length + ' products.');
+      button.disabled = false; button.textContent = 'Load More Products';
+    }
+    button.addEventListener('click', loadBatch); loadBatch();
   }
   function homepageOnly() { return location.pathname === '/' || location.pathname === '/index.html'; }
   function rerenderHomepage() {
@@ -260,25 +272,20 @@
     }
     if (!homepageOnly()) return;
     installStyles(); installRefinementStyles();
-    /* Render immediately from the core cache when available. Reviews and sales
-       enrich the cards afterwards instead of delaying the whole homepage. */
+    /* Render immediately from the core cache. Non-essential sales and review
+       data waits until the first homepage paint has completed. */
     var cached = Array.isArray(window.LUXORA_PRODUCTS) ? window.LUXORA_PRODUCTS : liveCardProducts();
     if (cached.length) { allProducts = cached; render(); }
-    else waitForCoreCatalog();
-    loadCatalog().then(function (products) {
-      if (!products.length) return;
-      allProducts = products;
-      q('#ftHomepageRedesign') ? rerenderHomepage() : render();
-    });
-    loadSales().then(function (counts) {
-      sales = counts || {};
-      if (q('#ftHomepageRedesign')) rerenderHomepage();
-    });
-    loadReviews().then(function (reviews) {
-      ratings = ratingIndex(reviews);
-      if (q('#ftHomepageRedesign')) rerenderHomepage();
-    });
-    jsonp('storefront=1', 'Storefront').then(function (result) { categories = result && result.categories || []; });
+    else {
+      waitForCoreCatalog();
+      setTimeout(function () { if (!allProducts.length) loadCatalog().then(function (products) { if (products.length) { allProducts = products; render(); } }); }, 3000);
+    }
+    setTimeout(function () {
+      Promise.all([loadSales(), loadReviews()]).then(function (results) {
+        sales = results[0] || {}; ratings = ratingIndex(results[1]);
+        if (q('#ftHomepageRedesign')) rerenderHomepage();
+      });
+    }, 650);
   }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
 }());
