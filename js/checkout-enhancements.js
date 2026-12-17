@@ -51,10 +51,14 @@
   }
 
   function interceptBuyNow(event) {
-    var button = event.target && event.target.closest && event.target.closest(
-      '#proBuy,#managedBuyNow,[data-ft-buy-now],button.buy-now,.buy-now-button'
+    var target = event.target;
+    var button = target && target.closest && target.closest(
+      '#proBuy,#managedBuyNow,[data-ft-buy-now],button.buy-now,.buy-now-button,button,a,[role="button"]'
     );
     if (!button) return;
+    var text = String(button.textContent || button.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    var known = button.matches('#proBuy,#managedBuyNow,[data-ft-buy-now],button.buy-now,.buy-now-button');
+    if (!known && !/^(buy now|buy it now|buy now\s*→|buy now\s*›)$/.test(text)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     buyNow(button);
@@ -96,16 +100,21 @@
 
   function enableManualLocations() {
     var form = document.querySelector('#ftCheckoutForm');
-    if (!form || form.dataset.ftLocationCompatibility === 'true') return;
-    form.dataset.ftLocationCompatibility = 'true';
-    addManualOption(document.querySelector('#ft_city'), 'City');
-    addManualOption(document.querySelector('#ft_area'), 'Area / Town');
+    var city = document.querySelector('#ft_city');
+    var area = document.querySelector('#ft_area');
+    if (!form || !city || !area) return false;
+    addManualOption(city, 'City');
+    addManualOption(area, 'Area / Town');
+    return true;
   }
 
   function initialise() {
+    var attempts = 0;
+    var waitForCheckout = setInterval(function () {
+      attempts += 1;
+      if (enableManualLocations() || attempts >= 30) clearInterval(waitForCheckout);
+    }, 500);
     enableManualLocations();
-    setTimeout(enableManualLocations, 700);
-    setTimeout(enableManualLocations, 1800);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialise);
