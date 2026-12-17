@@ -70,10 +70,14 @@
   function addManualOption(select, label) {
     if (!select || select.dataset.ftManualReady === 'true') return;
     select.dataset.ftManualReady = 'true';
-    var other = document.createElement('option');
-    other.value = '__other__';
-    other.textContent = 'Other / Not listed';
-    select.appendChild(other);
+    function ensureOther() {
+      if ([].some.call(select.options, function (option) { return option.value === '__other__'; })) return;
+      var other = document.createElement('option');
+      other.value = '__other__';
+      other.textContent = 'Other / Not listed';
+      select.appendChild(other);
+    }
+    ensureOther();
 
     var wrapper = document.createElement('div');
     wrapper.className = 'ft-checkout-field';
@@ -91,16 +95,32 @@
       if (manual) input.focus();
     }
 
+    function restoreOtherAfterLegacyRefresh() {
+      setTimeout(function () {
+        if (select.dataset.ftKeepOther !== 'true') return;
+        ensureOther();
+        select.value = '__other__';
+        refresh();
+      }, 0);
+    }
+
     select.addEventListener('change', function (event) {
-      if (select.value !== '__other__') return;
-      /* The legacy city listener rebuilds its options. Do not let it erase Other. */
-      event.stopImmediatePropagation();
-      refresh();
+      if (select.value === '__other__') {
+        select.dataset.ftKeepOther = 'true';
+        /* Some legacy handlers rebuild the list after this event; restore after them. */
+        restoreOtherAfterLegacyRefresh();
+      } else {
+        delete select.dataset.ftKeepOther;
+      }
     }, true);
     select.addEventListener('change', refresh);
     input.addEventListener('input', function () {
       select.dataset.ftManualValue = input.value.trim();
     });
+    new MutationObserver(function () {
+      if (select.dataset.ftKeepOther === 'true') restoreOtherAfterLegacyRefresh();
+      else ensureOther();
+    }).observe(select, { childList: true });
     refresh();
   }
 
