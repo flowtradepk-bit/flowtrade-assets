@@ -64,8 +64,8 @@
     buyNow(button);
   }
 
-  document.addEventListener('pointerdown', interceptBuyNow, true);
-  document.addEventListener('click', interceptBuyNow, true);
+  window.addEventListener('pointerdown', interceptBuyNow, true);
+  window.addEventListener('click', interceptBuyNow, true);
 
   function addManualOption(select, label) {
     if (!select || select.dataset.ftManualReady === 'true') return;
@@ -91,6 +91,12 @@
       if (manual) input.focus();
     }
 
+    select.addEventListener('change', function (event) {
+      if (select.value !== '__other__') return;
+      /* The legacy city listener rebuilds its options. Do not let it erase Other. */
+      event.stopImmediatePropagation();
+      refresh();
+    }, true);
     select.addEventListener('change', refresh);
     input.addEventListener('input', function () {
       select.dataset.ftManualValue = input.value.trim();
