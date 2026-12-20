@@ -1,0 +1,122 @@
+/*
+ * FlowTradePK product-page mobile layout fix.
+ * This file has no desktop declarations: every rule is limited to 720px and below.
+ */
+@media (max-width: 720px) {
+  /* The product renderer's later desktop override sets 280px + 300px columns.
+     Reset that exact grid on phones, rather than clipping page overflow. */
+  .product-pro,
+  .product-pro * {
+    box-sizing: border-box;
+  }
+
+  .product-pro {
+    width: 100%;
+    max-width: 100%;
+    padding: 16px;
+  }
+
+  .product-pro-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 20px !important;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .product-pro-grid > div,
+  .product-pro .pro-tabs,
+  .product-pro .pro-tab-content,
+  .product-pro .pro-description {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .product-gallery-main,
+  .product-gallery-thumbs {
+    width: 100%;
+    max-width: 100% !important;
+  }
+
+  .product-gallery-main img {
+    display: block;
+    max-width: 100%;
+  }
+
+  .product-gallery-thumbs {
+    overscroll-behavior-x: contain;
+    padding-bottom: 2px;
+  }
+
+  .product-gallery-thumbs button {
+    flex: 0 0 58px;
+    width: 58px;
+    height: 58px;
+  }
+
+  .pro-title,
+  .pro-price,
+  .pro-rating,
+  .pro-tab-content,
+  .pro-description,
+  .pro-description td,
+  .pro-description th {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .pro-description table {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  /* Quantity belongs above two equal, functional action buttons. */
+  .pro-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .pro-actions .pro-qty {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: 136px;
+    min-width: 0;
+  }
+
+  .pro-actions #proBuy,
+  .pro-actions #managedBuyNow,
+  .pro-actions #proAdd,
+  .pro-actions #managedAdd {
+    grid-column: auto !important;
+    width: 100%;
+    min-width: 0;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+
+  /* Product pages only: logo collapses after a real downward scroll.
+     Header controls keep their normal DOM and click handlers. */
+  .site-header.ft-product-mobile-header .header-main {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .site-header.ft-product-mobile-header .brand {
+    min-width: 0;
+    max-height: 48px;
+    overflow: hidden;
+    opacity: 1;
+    transition: max-height .18s ease, opacity .14s ease;
+  }
+
+  .site-header.ft-product-mobile-header .brand img {
+    max-width: min(210px, 48vw);
+  }
+
+  .site-header.ft-product-mobile-header.ft-product-mobile-scrolled .brand {
+    max-height: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
