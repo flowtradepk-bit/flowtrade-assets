@@ -1,7 +1,7 @@
 /* FlowTrade homepage layout. Homepage-only; catalog data remains authoritative. */
 (function () {
   'use strict';
-  var BUILD = '20261213-7';
+  var BUILD = '20261220-8';
   var cfg = window.LUXORA_CONFIG || {};
   var home = window.__ftHomepageRedesign = window.__ftHomepageRedesign || {};
   home.build = BUILD;
@@ -88,10 +88,40 @@
   }
   function hasCategory(p, terms) { var value = clean([p.category].concat(p.labels || []).join(' ')); return terms.some(function (term) { return value.indexOf(clean(term)) !== -1; }); }
   function unique(list, limit) { var seen = {}; return list.filter(function (p) { return p && !seen[p.id] && (seen[p.id] = true); }).slice(0, limit || list.length); }
+  function categoryNames(product) {
+    var values = [];
+    (Array.isArray(product.labels) ? product.labels : [product.labels]).concat([product.category]).forEach(function (value) {
+      String(value || '').split(',').forEach(function (name) {
+        name = String(name || '').trim();
+        if (name && !/^(product|new|sale|featured)$/i.test(name)) values.push(name);
+      });
+    });
+    var seen = {};
+    return values.filter(function (name) {
+      var key = clean(name);
+      return key && !seen[key] && (seen[key] = true);
+    });
+  }
+  function shuffled(values) {
+    var copy = values.slice();
+    for (var i = copy.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), item = copy[i];
+      copy[i] = copy[j]; copy[j] = item;
+    }
+    return copy;
+  }
   function categoryCards(products) {
     var map = {};
-    products.forEach(function (p) { var name = String(p.category || '').trim(); if (name && !map[clean(name)]) map[clean(name)] = { name:name, product:p }; });
-    return Object.keys(map).slice(0, 12).map(function (key) { var item = map[key]; return '<a class="ft-home-category-card" href="' + esc(categoryHref(item.name)) + '"><img loading="lazy" src="' + esc(item.product.image) + '" alt="' + esc(item.name) + '" /><span>' + esc(item.name) + '</span></a>'; }).join('');
+    products.forEach(function (product) {
+      categoryNames(product).forEach(function (name) {
+        var key = clean(name);
+        if (!map[key]) map[key] = { name:name, product:product };
+      });
+    });
+    return shuffled(Object.keys(map)).slice(0, 12).map(function (key) {
+      var item = map[key];
+      return '<a class="ft-home-category-card" href="' + esc(categoryHref(item.name)) + '"><img loading="lazy" src="' + esc(item.product.image) + '" alt="' + esc(item.name) + '" /><span>' + esc(item.name) + '</span></a>';
+    }).join('');
   }
   function categorySection(products) {
     var id = 'ftHomeCategories' + (++rowSerial);
