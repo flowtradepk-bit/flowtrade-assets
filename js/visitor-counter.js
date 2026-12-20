@@ -1,7 +1,8 @@
 /* Public visitor counter. Does not block storefront rendering. */
 (function () {
   'use strict';
-  if (window.__flowTradeVisitorCounterLoaded || /\/p\/flowtrade-admin/i.test(location.pathname)) return;
+  var isHomepage = location.pathname === '/' || location.pathname === '/index.html';
+  if (!isHomepage || window.__flowTradeVisitorCounterLoaded || /\/p\/flowtrade-admin/i.test(location.pathname)) return;
   window.__flowTradeVisitorCounterLoaded = true;
   var config = window.LUXORA_CONFIG || {};
   var endpoint = String(config.ORDER_API_URL || '');
