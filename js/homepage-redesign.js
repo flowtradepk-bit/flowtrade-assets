@@ -1,7 +1,7 @@
 /* FlowTrade homepage layout. Homepage-only; catalog data remains authoritative. */
 (function () {
   'use strict';
-  var BUILD = '20261220-8';
+  var BUILD = '20261220-9';
   var cfg = window.LUXORA_CONFIG || {};
   var home = window.__ftHomepageRedesign = window.__ftHomepageRedesign || {};
   home.build = BUILD;
@@ -118,7 +118,8 @@
         if (!map[key]) map[key] = { name:name, product:product };
       });
     });
-    return shuffled(Object.keys(map)).slice(0, 12).map(function (key) {
+    /* Keep every unique live category available to the row controls. */
+    return shuffled(Object.keys(map)).map(function (key) {
       var item = map[key];
       return '<a class="ft-home-category-card" href="' + esc(categoryHref(item.name)) + '"><img loading="lazy" src="' + esc(item.product.image) + '" alt="' + esc(item.name) + '" /><span>' + esc(item.name) + '</span></a>';
     }).join('');
@@ -142,7 +143,7 @@
     var root = document.createElement('div'); root.id = 'ftHomepageRedesign'; root.className = 'ft-home-shell'; hero.insertAdjacentElement('afterend', root);
     var recentIds = readJSON('ft_recent_products', []), recent = unique(recentIds.map(function (id) { return allProducts.filter(function (p) { return p.id === id; })[0]; }));
     /* Only products with at least one genuine five-star review enter this row. */
-    var popular = unique(allProducts.filter(function (p) { return ratings[p.id] && ratings[p.id].five > 0; }).sort(function (a,b) { var ar = ratings[a.id], br = ratings[b.id]; return (br.average - ar.average) || (br.count - ar.count) || (Number(sales[b.id] || 0) - Number(sales[a.id] || 0)); }));
+    var popular = unique(allProducts.filter(function (p) { return ratings[p.id] && ratings[p.id].five > 0; }).sort(function (a,b) { var ar = ratings[a.id], br = ratings[b.id]; return (br.count - ar.count) || (br.average - ar.average) || (Number(sales[b.id] || 0) - Number(sales[a.id] || 0)); }));
     var sale = unique(allProducts.filter(function (p) { return p.off > 0; }));
     var newest = unique(allProducts.slice().sort(function (a,b) { return Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0); }));
     var men = unique(allProducts.filter(function (p) { return hasCategory(p, ['Men', "Men's Fashion"]); }));
